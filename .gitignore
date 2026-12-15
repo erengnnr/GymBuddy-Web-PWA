@@ -1,0 +1,14 @@
+
+.firebase/
+/.firebaserc
+node_modules/
+firebase-debug*.log
+.env
+.env.*
+!.env.example
+*.apk
+*.aab
+*.jks
+*.keystore
+*firebase-adminsdk*.json
+serviceAccountKey.json

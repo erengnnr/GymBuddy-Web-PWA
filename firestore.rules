@@ -1,0 +1,116 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    match /users/{userId} {
+      allow create: if isOwner(userId)
+        && request.resource.data.keys().hasOnly([
+          "uid", "email", "userId", "userIdLower", "emailVerified", "createdAt"
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string
+        && request.resource.data.userId is string
+        && request.resource.data.userIdLower is string
+        && request.resource.data.emailVerified is bool
+        && request.resource.data.createdAt is int;
+
+      allow read: if isOwner(userId);
+
+      allow update: if isOwner(userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["emailVerified"]);
+
+      allow delete: if isOwner(userId);
+    }
+
+    match /usernames/{username} {
+      allow read: if true;
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          "uid", "email", "userId", "userIdLower", "emailVerified", "createdAt"
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.userIdLower == username
+        && request.resource.data.email is string
+        && request.resource.data.userId is string
+        && request.resource.data.userIdLower is string
+        && request.resource.data.emailVerified is bool
+        && request.resource.data.createdAt is int;
+
+      allow update: if isSignedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["emailVerified"]);
+
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /feedback/{feedbackId} {
+      allow create: if request.resource.data.keys().hasOnly([
+          "subject", "body", "userId", "email", "uid", "platform", "app", "createdAt"
+        ])
+        && request.resource.data.subject is string
+        && request.resource.data.subject.size() >= 1
+        && request.resource.data.subject.size() <= 120
+        && request.resource.data.body is string
+        && request.resource.data.body.size() >= 1
+        && request.resource.data.body.size() <= 5000
+        && request.resource.data.userId is string
+        && request.resource.data.userId.size() <= 80
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 254
+        && request.resource.data.uid is string
+        && ((request.auth == null && request.resource.data.uid == "guest")
+          || (request.auth != null && request.resource.data.uid == request.auth.uid))
+        && (request.resource.data.platform == "Android" || request.resource.data.platform == "Web")
+        && request.resource.data.app == "GymBuddy"
+        && request.resource.data.createdAt == request.time;
+
+      allow read, update, delete: if false;
+    }
+
+    match /sharedPrograms/{shareId} {
+      allow read: if true;
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          "schemaVersion", "name", "ownerUid", "ownerName", "dayCount", "days", "createdAt"
+        ])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.schemaVersion == 1
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.ownerName is string
+        && request.resource.data.ownerName.size() >= 1
+        && request.resource.data.ownerName.size() <= 100
+        && request.resource.data.dayCount is int
+        && request.resource.data.dayCount >= 1
+        && request.resource.data.dayCount <= 10
+        && request.resource.data.days is list
+        && request.resource.data.days.size() == request.resource.data.dayCount
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.schemaVersion == resource.data.schemaVersion;
+
+      allow delete: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
